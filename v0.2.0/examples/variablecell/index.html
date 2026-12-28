@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Silicon variable cell relaxation · GeometryOptimization.jl</title><meta name="title" content="Silicon variable cell relaxation · GeometryOptimization.jl"/><meta property="og:title" content="Silicon variable cell relaxation · GeometryOptimization.jl"/><meta property="twitter:title" content="Silicon variable cell relaxation · GeometryOptimization.jl"/><meta name="description" content="Documentation for GeometryOptimization.jl."/><meta property="og:description" content="Documentation for GeometryOptimization.jl."/><meta property="twitter:description" content="Documentation for GeometryOptimization.jl."/><meta property="og:url" content="https://JuliaMolSim.github.io/GeometryOptimization.jl/examples/variablecell/"/><meta property="twitter:url" content="https://JuliaMolSim.github.io/GeometryOptimization.jl/examples/variablecell/"/><link rel="canonical" href="https://JuliaMolSim.github.io/GeometryOptimization.jl/examples/variablecell/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">GeometryOptimization.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../aluminium_dftk/">Aluminium supercell using density-functional theory</a></li><li class="is-active"><a class="tocitem" href>Silicon variable cell relaxation</a></li><li><a class="tocitem" href="../other_solvers/">Using a Optimization.jl compatible solver</a></li><li><a class="tocitem" href="../tial_lj/">TiAl structure optimisation</a></li></ul></li><li><a class="tocitem" href="../../apireference/">API reference</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li class="is-active"><a href>Silicon variable cell relaxation</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Silicon variable cell relaxation</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/JuliaMolSim/GeometryOptimization.jl/blob/main/docs/src/examples/variablecell.md#" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Silicon-variable-cell-relaxation"><a class="docs-heading-anchor" href="#Silicon-variable-cell-relaxation">Silicon variable cell relaxation</a><a id="Silicon-variable-cell-relaxation-1"></a><a class="docs-heading-anchor-permalink" href="#Silicon-variable-cell-relaxation" title="Permalink"></a></h1><p>In this example we optimise both atomic positions and lattice geometry of a rattled silicon structure using a Stillinger-Weber potential.</p><p>We build an initial structure by first rattling the positions and than the lattice geometry:</p><pre><code class="language-julia hljs">using AtomsBase
+using AtomsBuilder
+using LinearAlgebra
+using Unitful
+using UnitfulAtomic
+
+silicon_posrattle = rattle!(bulk(:Si, cubic=true) * (2, 2, 2), 0.1u&quot;Å&quot;)
+F = I + 1e-3randn(3, 3)
+new_cell_vectors = tuple([F * v for v in cell_vectors(silicon_posrattle)]...)
+silicon_rattle = AbstractSystem(silicon_posrattle; cell_vectors=new_cell_vectors)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">FlexibleSystem(Si₆₄, periodicity = TTT):
+    cell_vectors      : [ 10.8695 -0.00905461 -0.00609644;
+                         0.00436668  10.8726  0.02308;
+                         0.0163543 0.0215255  10.8723]u&quot;Å&quot;
+</code></pre><p>and optimise with <code>variablecell=true</code></p><pre><code class="language-julia hljs">using EmpiricalPotentials
+using GeometryOptimization
+
+sw = StillingerWeber()
+silicon = minimize_energy!(silicon_posrattle, sw;
+                           variablecell=true, verbosity=1, tol_virial=1e-4u&quot;hartree&quot;).system</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi"><span class="sgr1">                 Geometry optimisation convergence (in atomic units)</span>
+┌─────┬─────────────────┬───────────┬─────────────┬─────────────┬──────────┬────────┐
+│<span class="sgr1">   n </span>│<span class="sgr1">          Energy </span>│<span class="sgr1"> log10(ΔE) </span>│<span class="sgr1">  max(Force) </span>│<span class="sgr1"> max(Virial) </span>│<span class="sgr1"> Pressure </span>│<span class="sgr1">  Δtime </span>│
+├─────┼─────────────────┼───────────┼─────────────┼─────────────┼──────────┼────────┤
+│   0 │ -10.11228114535 │           │   0.0470347 │    0.243658 │    -0.09 │  1.28s │
+│   1 │ -10.11697129728 │           │   0.0443315 │    0.165063 │     0.12 │ 52.9ms │
+│   2 │ -10.13277492307 │     -1.80 │   0.0370093 │    0.726861 │     -0.7 │ 7.28ms │
+│   3 │ -10.17247241736 │     -1.40 │   0.0204826 │    0.479049 │     0.21 │ 6.64ms │
+│   4 │ -10.18506978698 │     -1.90 │   0.0128185 │    0.192817 │     0.16 │ 6.45ms │
+│   5 │ -10.18577968758 │     -3.15 │   0.0132009 │   0.0783185 │   -0.041 │ 7.09ms │
+│   6 │ -10.18613499885 │     -3.45 │   0.0141301 │   0.0527972 │   -0.017 │ 6.81ms │
+│   7 │ -10.18681511791 │     -3.17 │   0.0123464 │    0.198752 │     0.13 │ 6.06ms │
+│   8 │ -10.18799656949 │     -2.93 │  0.00910727 │    0.128105 │    -0.05 │ 6.34ms │
+│   9 │ -10.19064316277 │     -2.58 │  0.00671473 │    0.191912 │    -0.14 │ 6.00ms │
+│  10 │ -10.19190573157 │     -2.90 │  0.00581287 │      0.0952 │    0.074 │ 6.18ms │
+│  11 │ -10.19220668311 │     -3.52 │  0.00722943 │   0.0187519 │    0.012 │ 62.8ms │
+│  12 │ -10.19228826282 │     -4.09 │  0.00682328 │   0.0529713 │   -0.046 │ 6.49ms │
+│  13 │ -10.19264754566 │     -3.44 │  0.00512707 │   0.0842119 │    0.034 │ 6.36ms │
+│  14 │ -10.19401613311 │     -2.86 │   0.0046268 │    0.130069 │     0.11 │ 6.84ms │
+│  15 │ -10.19435339437 │     -3.47 │  0.00486311 │   0.0303322 │   -0.017 │ 6.20ms │
+│  16 │ -10.19442146832 │     -4.17 │  0.00473951 │   0.0162374 │    -0.01 │ 6.98ms │
+│  17 │ -10.19447709079 │     -4.25 │  0.00454833 │    0.047928 │    0.041 │ 6.26ms │
+│  18 │ -10.19466764029 │     -3.72 │   0.0038117 │   0.0419099 │  -0.0023 │ 6.39ms │
+│  19 │ -10.19497636653 │     -3.51 │  0.00232652 │     0.10777 │   -0.062 │ 6.72ms │
+│  20 │ -10.19523288951 │     -3.59 │  0.00201567 │   0.0636195 │    0.037 │ 6.15ms │
+│  21 │ -10.19536540495 │     -3.88 │  0.00222672 │   0.0155963 │    0.014 │ 6.41ms │
+│  22 │ -10.19537698753 │     -4.94 │  0.00212134 │   0.0100915 │   -0.009 │ 6.28ms │
+│  23 │ -10.19538648765 │     -5.02 │  0.00191558 │   0.0111251 │   0.0024 │ 5.99ms │
+│  24 │ -10.19544625923 │     -4.22 │  0.00145493 │   0.0465488 │    0.042 │ 6.73ms │
+│  25 │ -10.19552522768 │     -4.10 │  0.00125704 │   0.0198684 │  -0.0071 │ 6.60ms │
+│  26 │ -10.19554490254 │     -4.71 │  0.00111711 │  0.00845101 │  -0.0069 │ 6.31ms │
+│  27 │ -10.19554742696 │     -5.60 │  0.00110641 │  0.00632217 │   0.0051 │ 5.82ms │
+│  28 │ -10.19555424315 │     -5.17 │  0.00112087 │   0.0100962 │   0.0024 │ 6.55ms │
+│  29 │ -10.19557503332 │     -4.68 │ 0.000843839 │   0.0362014 │   -0.021 │ 5.90ms │
+│  30 │ -10.19560239679 │     -4.56 │ 0.000805494 │   0.0177562 │   0.0071 │ 6.73ms │
+│  31 │ -10.19563312127 │     -4.51 │ 0.000772952 │   0.0161224 │    0.013 │ 6.65ms │
+│  32 │ -10.19564025878 │     -5.15 │ 0.000805273 │  0.00549373 │  -0.0051 │ 6.27ms │
+│  33 │ -10.19564258882 │     -5.63 │ 0.000794162 │  0.00309394 │ -0.00064 │ 6.26ms │
+│  34 │ -10.19564735687 │     -5.32 │ 0.000763899 │   0.0161132 │    0.014 │ 5.82ms │
+│  35 │ -10.19567013312 │     -4.64 │ 0.000707309 │   0.0168969 │   -0.004 │ 5.87ms │
+│  36 │ -10.19569039136 │     -4.69 │ 0.000604758 │   0.0109218 │  -0.0095 │ 6.49ms │
+│  37 │ -10.19569250540 │     -5.67 │   0.0006074 │  0.00217914 │   0.0015 │ 6.29ms │
+│  38 │ -10.19569350598 │     -6.00 │ 0.000632279 │  0.00299777 │   0.0016 │ 6.09ms │
+│  39 │ -10.19569666846 │     -5.50 │ 0.000536465 │   0.0128594 │   -0.011 │ 6.07ms │
+│  40 │ -10.19570659035 │     -5.00 │ 0.000421738 │  0.00854101 │ -0.00057 │ 6.37ms │
+│  41 │ -10.19571389828 │     -5.14 │ 0.000413825 │   0.0151122 │   0.0086 │ 6.63ms │
+│  42 │ -10.19571730907 │     -5.47 │ 0.000441256 │  0.00475395 │  -0.0031 │ 5.93ms │
+│  43 │ -10.19571864380 │     -5.87 │ 0.000398535 │  0.00188247 │  -0.0014 │ 5.85ms │
+│  44 │ -10.19571904883 │     -6.39 │  0.00039314 │  0.00383937 │   0.0031 │ 6.06ms │
+│  45 │ -10.19572092520 │     -5.73 │ 0.000403509 │  0.00600902 │ -0.00067 │ 6.58ms │
+│  46 │ -10.19572691417 │     -5.22 │ 0.000216954 │  0.00954084 │  -0.0087 │ 6.07ms │
+│  47 │ -10.19572863294 │     -5.76 │ 0.000241607 │  0.00201335 │  0.00041 │ 6.65ms │
+│  48 │ -10.19572884988 │     -6.66 │ 0.000216842 │ 0.000988986 │  0.00083 │ 6.00ms │
+│  49 │ -10.19572895531 │     -6.98 │ 0.000209208 │  0.00165723 │  -0.0016 │ 6.73ms │
+│  50 │ -10.19572964965 │     -6.16 │ 0.000187297 │   0.0029383 │  -0.0012 │ 6.61ms │
+│  51 │ -10.19573047934 │     -6.08 │  9.53038e-5 │  0.00499215 │   0.0031 │ 5.88ms │
+│  52 │ -10.19573082476 │     -6.46 │  9.70658e-5 │  0.00161861 │ -0.00038 │ 5.79ms │
+│  53 │ -10.19573097440 │     -6.82 │  8.82944e-5 │  0.00106346 │ -0.00087 │ 5.82ms │
+│  54 │ -10.19573100635 │     -7.50 │  8.71313e-5 │ 0.000492026 │  0.00039 │ 6.63ms │
+│  55 │ -10.19573103409 │     -7.56 │  8.98124e-5 │ 0.000583663 │   7.1e-5 │ 5.86ms │
+│  56 │ -10.19573116538 │     -6.88 │  7.41775e-5 │  0.00253106 │  -0.0022 │ 6.08ms │
+│  57 │ -10.19573143431 │     -6.57 │  6.40706e-5 │  0.00123091 │   7.5e-5 │ 6.21ms │
+│  58 │ -10.19573149924 │     -7.19 │  6.20197e-5 │ 0.000554687 │   0.0005 │ 5.85ms │
+│  59 │ -10.19573150768 │     -8.07 │  6.25893e-5 │ 0.000215596 │ -0.00019 │ 5.83ms │
+│  60 │ -10.19573153129 │     -7.63 │   5.7533e-5 │ 0.000654243 │ -0.00036 │ 6.01ms │
+│  61 │ -10.19573162437 │     -7.03 │  4.55097e-5 │  0.00181923 │   0.0015 │ 5.82ms │
+│  62 │ -10.19573174587 │     -6.92 │  4.17731e-5 │ 0.000603455 │  0.00015 │ 5.93ms │
+│  63 │ -10.19573177495 │     -7.54 │  3.79153e-5 │ 0.000862438 │ -0.00051 │ 6.65ms │
+│  64 │ -10.19573178648 │     -7.94 │  3.93794e-5 │ 0.000248869 │  0.00016 │ 5.89ms │
+│  65 │ -10.19573179324 │     -8.17 │  3.59794e-5 │ 0.000265501 │  0.00012 │ 6.21ms │
+│  66 │ -10.19573180132 │     -8.09 │  3.25371e-5 │  0.00066287 │ -0.00053 │ 60.0ms │
+│  67 │ -10.19573184103 │     -7.40 │  2.76667e-5 │ 0.000730861 │  -3.6e-5 │ 6.14ms │
+│  68 │ -10.19573187135 │     -7.52 │  2.05413e-5 │ 0.000467966 │  0.00043 │ 6.80ms │
+│  69 │ -10.19573187516 │     -8.42 │   2.0498e-5 │  9.01415e-5 │  -1.5e-5 │ 6.35ms │
+│  70 │ -10.19573187597 │     -9.09 │  2.01144e-5 │  7.24492e-5 │  -6.9e-5 │ 5.89ms │
+│  71 │ -10.19573187779 │     -8.74 │  1.82556e-5 │ 0.000269541 │  0.00024 │ 5.98ms │
+│  72 │ -10.19573189087 │     -7.88 │  1.80169e-5 │ 0.000357147 │  0.00018 │ 5.93ms │
+│  73 │ -10.19573189793 │     -8.15 │  1.97405e-5 │ 0.000351018 │ -0.00024 │ 6.64ms │
+│  74 │ -10.19573190027 │     -8.63 │  1.95467e-5 │ 0.000115405 │   2.7e-5 │ 6.63ms │
+│  75 │ -10.19573190193 │     -8.78 │  2.13046e-5 │ 0.000145876 │  0.00011 │ 6.57ms │
+│  76 │ -10.19573190322 │     -8.89 │  2.10398e-5 │ 0.000253353 │ -0.00014 │ 5.91ms │
+│  77 │ -10.19573190849 │     -8.28 │  1.95753e-5 │ 0.000322903 │  -6.2e-5 │ 6.60ms │
+│  78 │ -10.19573192561 │     -7.77 │  1.40196e-5 │ 0.000651588 │  0.00059 │ 6.24ms │
+│  79 │ -10.19573193515 │     -8.02 │  1.34085e-5 │ 0.000159946 │   1.2e-5 │ 6.32ms │
+│  80 │ -10.19573193612 │     -9.01 │  1.46596e-5 │  6.94312e-5 │  -6.7e-5 │ 6.79ms │
+│  81 │ -10.19573193643 │     -9.52 │  1.45845e-5 │  6.32432e-5 │   5.9e-5 │ 6.66ms │
+│  82 │ -10.19573193852 │     -8.68 │  9.52603e-6 │ 0.000181315 │  0.00013 │ 6.24ms │
+│  83 │ -10.19573194163 │     -8.51 │  4.55843e-6 │ 0.000230587 │ -0.00018 │ 6.02ms │
+│  84 │ -10.19573194282 │     -8.93 │    4.963e-6 │  5.78977e-5 │  -1.8e-5 │ 6.08ms │
+│  85 │ -10.19573194297 │     -9.82 │  4.70931e-6 │  5.83492e-5 │   4.0e-5 │ 6.18ms │
+│  86 │ -10.19573194306 │    -10.06 │  4.53742e-6 │  2.58392e-5 │  -1.5e-5 │ 6.25ms │
+│  87 │ -10.19573194316 │     -9.99 │  4.48516e-6 │  4.55981e-5 │  -1.9e-5 │ 6.34ms │
+│  88 │ -10.19573194334 │     -9.73 │  3.69492e-6 │ 0.000107016 │   7.6e-5 │ 6.02ms │
+│  89 │ -10.19573194384 │     -9.31 │  2.07279e-6 │  5.83403e-5 │   1.2e-5 │ 6.61ms │
+│  90 │ -10.19573194396 │     -9.90 │  1.40403e-6 │  2.67085e-5 │  -2.5e-5 │ 5.91ms │</code></pre><p>Final structure:</p><pre><code class="language-julia hljs">silicon</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">FlexibleSystem(Si₆₄, periodicity = TTT):
+    cell_vectors      : [ 10.8619 0.000212385 4.2831e-05;
+                         -0.000211252  10.8619 8.46515e-05;
+                         -4.07329e-05 -8.51565e-05  10.8619]u&quot;Å&quot;
+</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../aluminium_dftk/">« Aluminium supercell using density-functional theory</a><a class="docs-footer-nextpage" href="../other_solvers/">Using a Optimization.jl compatible solver »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 28 December 2026 22:03">Monday 28 December 2026</span>. Using Julia version 1.13.6.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
