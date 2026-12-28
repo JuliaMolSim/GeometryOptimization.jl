@@ -14,7 +14,7 @@ function GeometryOptimization.solve_problem(
 
         # Find position in the cache matching the current state
         i_match = findlast(cache_evaluations) do eval
-            isnothing(eval.gradnorm) && return false
+            isnothing(eval.grad) && return false
 
             tol = 10eps(typeof(optim_state.objective))
             obj_matches = abs(eval.objective - optim_state.objective)  < tol
@@ -23,8 +23,7 @@ function GeometryOptimization.solve_problem(
                 # Nothing we can do, let's just hope it's ok
                 grad_matches = true
             else
-                g_norm = maximum(abs, optim_state.grad)
-                grad_matches = abs(eval.gradnorm  - g_norm) < tol
+                grad_matches = maximum(abs, eval.grad - optim_state.grad) < tol
             end
 
             obj_matches && grad_matches

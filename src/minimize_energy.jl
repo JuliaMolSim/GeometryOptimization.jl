@@ -45,12 +45,12 @@ function eval_objective_gradient!(G, prob::GeoOptProblem, ps, x)
     objective = res.energy_unitless
     energy = res.energy
 
-    gradnorm = nothing
-    forces   = nothing
-    virial   = nothing
+    grad   = nothing
+    forces = nothing
+    virial = nothing
     if !isnothing(G)
         res = eval_gradient(prob.system, prob.calculator, prob.dofmgr, x, ps, res.state)
-        gradnorm = maximum(abs, res.grad)
+        grad = res.grad
         haskey(res, :forces) && (forces = res.forces)
         haskey(res, :virial) && (virial = res.virial)
         copy!(G, res.grad)
@@ -62,7 +62,7 @@ function eval_objective_gradient!(G, prob::GeoOptProblem, ps, x)
     if energy ≤ min_energy
         geoopt_state.calc_state = res.state
     end
-    push!(geoopt_state.cache_evaluations, (; energy, forces, virial, objective, gradnorm))
+    push!(geoopt_state.cache_evaluations, (; energy, forces, virial, objective, grad))
 
     objective
 end
@@ -137,9 +137,10 @@ See [`GeometryOptimization.clamp_atoms`](@ref) for an experimental way how to cl
 - `verbosity`: Printing level. The idea is that `0` is silent, `1` displays the optimisation
   progress and `≥ 2` starts displaying things from the calculator as well (e.g SCF iterations).
 - `callback`: A custom callback, which obtains the pair `(optimization_state, geoopt_state)`
-  and is expected to return `false` (continue iterating) or `true` (halt iterations). Note
-  that specifying this overwrites the default printing callback. The calculation thus becomes
-  silent unless a [`GeoOptDefaultCallback`](@ref) is included in the callback.
+  and is expected to return `false` (continue iterating) or `true` (halt iterations).
+  The type of `optimization_state` depends on the `solver`. Note that specifying this
+  overwrites the default printing callback. The calculation thus becomes silent unless a
+  [`GeoOptDefaultCallback`](@ref) is included in the callback.
 - `kwargs`: All other keyword arguments are passed to the call to `solve`. Note, that
   if special `kwargs` should be passed to the `Optimization.OptimizationProblem` the user
   needs to setup the problem manually (e.g. `OptimizationProblem(system, calculator)`)
