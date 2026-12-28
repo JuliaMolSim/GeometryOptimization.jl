@@ -9,39 +9,10 @@ function GeometryOptimization.solve_problem(
     prob::GeoOptProblem, solver, cvg::GeoOptConvergence;
     callback, maxiters, maxtime, kwargs...)
 
+    ps = AtomsCalculators.get_parameters(prob.calculator)
     function inner_callback(optim_state, ::Any, geoopt_state)
-        cache_evaluations = geoopt_state.cache_evaluations
-
-        # Find position in the cache matching the current state
-        i_match = findlast(cache_evaluations) do eval
-            isnothing(eval.grad) && return false
-
-            tol = 10eps(typeof(optim_state.objective))
-            obj_matches = abs(eval.objective - optim_state.objective)  < tol
-
-            if isnothing(optim_state.grad)
-                # Nothing we can do, let's just hope it's ok
-                grad_matches = true
-            else
-                grad_matches = maximum(abs, eval.grad - optim_state.grad) < tol
-            end
-
-            obj_matches && grad_matches
-        end
-        i_match = @something i_match length(cache_evaluations)
-
-        # Commit data from state and discard the rest
         geoopt_state.n_iter = optim_state.iter
-        push!(geoopt_state.history_energy, cache_evaluations[i_match].energy)
-        if !isnothing(cache_evaluations[i_match].forces)
-            geoopt_state.forces .= cache_evaluations[i_match].forces
-        end
-        if !isnothing(cache_evaluations[i_match].virial)
-            geoopt_state.virial .= cache_evaluations[i_match].virial
-        end
-        empty!(cache_evaluations)
-
-        # Check for convergence
+        GO.commit_evaluation!(prob, ps, optim_state.u)
         geoopt_state.converged = GO.is_converged(cvg, geoopt_state)
 
         # Callback and possible abortion
