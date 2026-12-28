@@ -36,7 +36,7 @@ calc = DFTKCalculator(; model_kwargs, basis_kwargs, scf_kwargs)
 
 We perform the structure optimisation using the LBFGS solver
 from Optim with solver parameters adapted for our geometry optimisation setting.
-This is selected by passing the [OptimLBFGS](@ref)
+This is selected by passing the [`OptimLBFGS`](@ref)
 solver as the third argument. The `verbosity=2` flag makes sure we get
 output from both the geometry optimisation as well as the inner SCF solver.
 
