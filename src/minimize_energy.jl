@@ -9,20 +9,20 @@ mutable struct GeometryOptimizationState
     forces              # Current force  value
     virial              # Current virial value
     #
-    # Cache all objective, gradient, energies, forces, virial
-    # These lists get emptied by the callback and are only around
-    # to update history_energy, energy, forces and virial properly.
-    # The issue here is that potentially multiple objective evaluations
-    # per steps are performed and this is a way to make sure
-    # what we display is consistent.
-    cache_evaluations::Vector{Any}
+    # Most recent evaluation at a trial point x. The solver may evaluate multiple points
+    # per step, so history_energy, forces and virial are only updated from this evaluation
+    # once the callback signals that x has been accepted (see commit_evaluation!).
+    # `nothing` if there has been no evaluation since the last accepted step.
+    last_evaluation
+    min_energy          # Lowest energy since the last accepted step (or nothing)
 end
 function GeometryOptimizationState(system, calculator; start_time=time_ns())
     GeometryOptimizationState(start_time, 0, false, calculator,
                               AC.get_state(calculator),
                               typeof(AC.zero_energy(system, calculator))[],
                               AC.zero_forces(system, calculator),
-                              Array(AC.zero_virial(system, calculator)), [])
+                              Array(AC.zero_virial(system, calculator)),
+                              nothing, nothing)
 end
 
 
@@ -41,30 +41,41 @@ struct GeoOptProblem{System,Calc,Dof,State}
 end
 function eval_objective_gradient!(G, prob::GeoOptProblem, ps, x)
     geoopt_state = prob.geoopt_state
-    res = eval_objective(prob.system, prob.calculator, prob.dofmgr, x, ps, geoopt_state.calc_state)
-    objective = res.energy_unitless
-    energy = res.energy
 
-    gradnorm = nothing
-    forces   = nothing
-    virial   = nothing
-    if !isnothing(G)
-        res = eval_gradient(prob.system, prob.calculator, prob.dofmgr, x, ps, res.state)
-        gradnorm = maximum(abs, res.grad)
-        haskey(res, :forces) && (forces = res.forces)
-        haskey(res, :virial) && (virial = res.virial)
-        copy!(G, res.grad)
+    if isnothing(geoopt_state.last_evaluation) || geoopt_state.last_evaluation.x != x
+        (; system, calculator, dofmgr) = prob
+        ene = eval_objective(system, calculator, dofmgr, x, ps, geoopt_state.calc_state)
+        res = eval_gradient(system, calculator, dofmgr, x, ps, ene.state)
+        geoopt_state.last_evaluation = (; x=copy(x), ene.energy, res.forces,
+                                          virial=get(res, :virial, nothing),
+                                          objective=ene.energy_unitless, res.grad)
+
+        # Commit state if it has the lowest energy since the last accepted step
+        if isnothing(geoopt_state.min_energy) || ene.energy ≤ geoopt_state.min_energy
+            geoopt_state.min_energy = ene.energy
+            geoopt_state.calc_state = res.state
+        end
     end
 
-    # Commit state
-    min_energy = minimum(cache.energy for cache in geoopt_state.cache_evaluations;
-                         init=abs(energy) + 100u"hartree")
-    if energy ≤ min_energy
-        geoopt_state.calc_state = res.state
-    end
-    push!(geoopt_state.cache_evaluations, (; energy, forces, virial, objective, gradnorm))
+    isnothing(G) || copy!(G, geoopt_state.last_evaluation.grad)
+    geoopt_state.last_evaluation.objective
+end
 
-    objective
+"""
+Commit the evaluation at the accepted dofs `x` to the `geoopt_state`. Solvers usually
+evaluate `x` last, such that this does not require any additional computation.
+"""
+function commit_evaluation!(prob::GeoOptProblem, ps, x)
+    eval_objective_gradient!(nothing, prob, ps, x)  # No-op if x was evaluated last
+    geoopt_state = prob.geoopt_state
+    (; energy, forces, virial) = geoopt_state.last_evaluation
+
+    push!(geoopt_state.history_energy, energy)
+    geoopt_state.forces .= forces
+    isnothing(virial) || (geoopt_state.virial .= virial)
+    geoopt_state.last_evaluation = nothing
+    geoopt_state.min_energy = nothing
+    geoopt_state
 end
 
 struct GeoOptConvergence
@@ -137,9 +148,10 @@ See [`GeometryOptimization.clamp_atoms`](@ref) for an experimental way how to cl
 - `verbosity`: Printing level. The idea is that `0` is silent, `1` displays the optimisation
   progress and `≥ 2` starts displaying things from the calculator as well (e.g SCF iterations).
 - `callback`: A custom callback, which obtains the pair `(optimization_state, geoopt_state)`
-  and is expected to return `false` (continue iterating) or `true` (halt iterations). Note
-  that specifying this overwrites the default printing callback. The calculation thus becomes
-  silent unless a [`GeoOptDefaultCallback`](@ref) is included in the callback.
+  and is expected to return `false` (continue iterating) or `true` (halt iterations).
+  The type of `optimization_state` depends on the `solver`. Note that specifying this
+  overwrites the default printing callback. The calculation thus becomes silent unless a
+  [`GeoOptDefaultCallback`](@ref) is included in the callback.
 - `kwargs`: All other keyword arguments are passed to the call to `solve`. Note, that
   if special `kwargs` should be passed to the `Optimization.OptimizationProblem` the user
   needs to setup the problem manually (e.g. `OptimizationProblem(system, calculator)`)
